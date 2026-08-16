@@ -1,0 +1,22 @@
+import { Router } from "express";
+import { authenticateJWT, authorizeRoles } from "../../middlewares/auth.js";
+import { assignController, getController, listController, transitionController } from "./casos.controller.js";
+import { createController as createActionController, listController as listActionsController } from "../rutas/rutas.controller.js";
+import { createController as createReferralController, listController as listReferralsController } from "../remisiones/remisiones.controller.js";
+import { createController as createFollowupController, listController as listFollowupsController } from "../seguimientos/seguimientos.controller.js";
+import { createController as createProtectionController, listController as listProtectionController } from "../proteccion/proteccion.controller.js";
+
+export const casosRouter = Router();
+casosRouter.use(authenticateJWT);
+casosRouter.get("/", authorizeRoles("ADMIN", "SECRETARIA_SALUD", "RESPONSABLE_INSTITUCIONAL", "PROFESIONAL_SEGURIDAD"), listController);
+casosRouter.get("/:id", authorizeRoles("ADMIN", "SECRETARIA_SALUD", "RESPONSABLE_INSTITUCIONAL", "PROFESIONAL_SEGURIDAD"), getController);
+casosRouter.get("/:id/acciones", authorizeRoles("ADMIN", "SECRETARIA_SALUD", "RESPONSABLE_INSTITUCIONAL", "PROFESIONAL_SEGURIDAD"), listActionsController);
+casosRouter.get("/:id/remisiones", authorizeRoles("ADMIN", "SECRETARIA_SALUD", "RESPONSABLE_INSTITUCIONAL", "PROFESIONAL_SEGURIDAD"), listReferralsController);
+casosRouter.get("/:id/seguimientos", authorizeRoles("ADMIN", "SECRETARIA_SALUD", "RESPONSABLE_INSTITUCIONAL", "PROFESIONAL_SEGURIDAD"), listFollowupsController);
+casosRouter.get("/:id/rutas-proteccion", authorizeRoles("ADMIN", "SECRETARIA_SALUD", "RESPONSABLE_INSTITUCIONAL", "PROFESIONAL_SEGURIDAD"), listProtectionController);
+casosRouter.post("/:id/transiciones", authorizeRoles("ADMIN", "RESPONSABLE_INSTITUCIONAL", "PROFESIONAL_SEGURIDAD"), transitionController);
+casosRouter.post("/:id/acciones", authorizeRoles("ADMIN", "RESPONSABLE_INSTITUCIONAL", "PROFESIONAL_SEGURIDAD"), createActionController);
+casosRouter.post("/:id/remisiones", authorizeRoles("ADMIN", "RESPONSABLE_INSTITUCIONAL", "PROFESIONAL_SEGURIDAD"), createReferralController);
+casosRouter.post("/:id/seguimientos", authorizeRoles("ADMIN", "RESPONSABLE_INSTITUCIONAL", "PROFESIONAL_SEGURIDAD"), createFollowupController);
+casosRouter.post("/:id/rutas-proteccion", authorizeRoles("ADMIN", "RESPONSABLE_INSTITUCIONAL", "PROFESIONAL_SEGURIDAD"), createProtectionController);
+casosRouter.patch("/:id/responsable", authorizeRoles("ADMIN", "RESPONSABLE_INSTITUCIONAL"), assignController);

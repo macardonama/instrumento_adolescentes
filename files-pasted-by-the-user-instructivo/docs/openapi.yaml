@@ -1,0 +1,191 @@
+openapi: 3.1.0
+info:
+  title: API de Monitoreo de Bienestar Adolescente
+  version: 0.13.0
+  description: Contrato del backend implementado hasta la etapa 13. Los campos clínicos son operativos y no diagnósticos.
+servers:
+  - url: http://localhost:3000/api
+    description: Desarrollo local
+security:
+  - bearerAuth: []
+tags:
+  - { name: Autenticación }
+  - { name: Administración }
+  - { name: Aplicaciones }
+  - { name: Alertas }
+  - { name: Casos }
+  - { name: Remisiones }
+  - { name: Seguimientos }
+  - { name: Protección }
+  - { name: Auditoría }
+  - { name: Dashboard }
+paths:
+  /health:
+    get:
+      tags: [Autenticación]
+      security: []
+      summary: Comprobar disponibilidad
+      responses: { '200': { description: Disponible, content: { application/json: { schema: { type: object, properties: { status: { const: ok } } } } } } }
+  /auth/login:
+    post:
+      tags: [Autenticación]
+      security: []
+      summary: Iniciar sesión
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LoginInput' } } } }
+      responses: { '200': { description: JWT emitido, content: { application/json: { schema: { $ref: '#/components/schemas/LoginResponse' } } } }, '401': { $ref: '#/components/responses/Error' }, '429': { $ref: '#/components/responses/Error' } }
+  /auth/me:
+    get:
+      tags: [Autenticación]
+      summary: Usuario de la sesión
+      responses: { '200': { description: Usuario seguro, content: { application/json: { schema: { type: object, properties: { user: { $ref: '#/components/schemas/User' } } } } } }, '401': { $ref: '#/components/responses/Error' } }
+  /instituciones:
+    get: { tags: [Administración], summary: Listar instituciones, x-roles: [ADMIN, SECRETARIA_SALUD, RESPONSABLE_INSTITUCIONAL], responses: { '200': { $ref: '#/components/responses/List' } } }
+    post: { tags: [Administración], summary: Crear institución, x-roles: [ADMIN], requestBody: { $ref: '#/components/requestBodies/Institution' }, responses: { '201': { $ref: '#/components/responses/Item' }, '400': { $ref: '#/components/responses/Error' } } }
+  /instituciones/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { tags: [Administración], summary: Consultar institución, x-roles: [ADMIN, SECRETARIA_SALUD, RESPONSABLE_INSTITUCIONAL], responses: { '200': { $ref: '#/components/responses/Item' }, '404': { $ref: '#/components/responses/Error' } } }
+    patch: { tags: [Administración], summary: Actualizar institución, x-roles: [ADMIN], requestBody: { $ref: '#/components/requestBodies/Institution' }, responses: { '200': { $ref: '#/components/responses/Item' } } }
+  /usuarios:
+    get: { tags: [Administración], summary: Listar usuarios, x-roles: [ADMIN], responses: { '200': { $ref: '#/components/responses/List' } } }
+    post: { tags: [Administración], summary: Crear usuario, x-roles: [ADMIN], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/UserInput' } } } }, responses: { '201': { $ref: '#/components/responses/Item' } } }
+  /usuarios/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { tags: [Administración], summary: Consultar usuario, x-roles: [ADMIN], responses: { '200': { $ref: '#/components/responses/Item' } } }
+    patch: { tags: [Administración], summary: Actualizar usuario, x-roles: [ADMIN], responses: { '200': { $ref: '#/components/responses/Item' } } }
+  /configuracion:
+    get: { tags: [Administración], summary: Listar configuración, x-roles: [ADMIN, SECRETARIA_SALUD], responses: { '200': { $ref: '#/components/responses/List' } } }
+    post: { tags: [Administración], summary: Crear configuración, x-roles: [ADMIN], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ConfigurationInput' } } } }, responses: { '201': { $ref: '#/components/responses/Item' } } }
+  /configuracion/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { tags: [Administración], summary: Consultar configuración, x-roles: [ADMIN, SECRETARIA_SALUD], responses: { '200': { $ref: '#/components/responses/Item' } } }
+    patch: { tags: [Administración], summary: Actualizar configuración, x-roles: [ADMIN], responses: { '200': { $ref: '#/components/responses/Item' } } }
+  /directorio:
+    get: { tags: [Administración], summary: Listar servicios, x-roles: [ADMIN, SECRETARIA_SALUD, RESPONSABLE_INSTITUCIONAL, PROFESIONAL_SEGURIDAD], responses: { '200': { $ref: '#/components/responses/List' } } }
+    post: { tags: [Administración], summary: Crear servicio, x-roles: [ADMIN], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DirectoryInput' } } } }, responses: { '201': { $ref: '#/components/responses/Item' } } }
+  /directorio/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { tags: [Administración], summary: Consultar servicio, responses: { '200': { $ref: '#/components/responses/Item' } } }
+    patch: { tags: [Administración], summary: Actualizar servicio, x-roles: [ADMIN], responses: { '200': { $ref: '#/components/responses/Item' } } }
+  /aplicaciones:
+    get: { tags: [Aplicaciones], summary: Listar aplicaciones, x-roles: [ADMIN, SECRETARIA_SALUD, RESPONSABLE_INSTITUCIONAL], responses: { '200': { $ref: '#/components/responses/List' } } }
+    post: { tags: [Aplicaciones], summary: Enviar formulario, x-roles: [ADMIN, RESPONSABLE_INSTITUCIONAL], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ApplicationInput' } } } }, responses: { '201': { $ref: '#/components/responses/Item' }, '422': { $ref: '#/components/responses/Error' } } }
+  /aplicaciones/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { tags: [Aplicaciones], summary: Consultar aplicación y resultado, responses: { '200': { $ref: '#/components/responses/Item' } } }
+  /adolescentes:
+    get: { tags: [Aplicaciones], summary: Listar adolescentes, responses: { '200': { $ref: '#/components/responses/List' } } }
+  /adolescentes/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { tags: [Aplicaciones], summary: Consultar adolescente, responses: { '200': { $ref: '#/components/responses/Item' } } }
+  /alertas:
+    get: { tags: [Alertas], summary: Listar alertas, responses: { '200': { $ref: '#/components/responses/List' } } }
+  /alertas/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { tags: [Alertas], summary: Consultar alerta, responses: { '200': { $ref: '#/components/responses/Item' } } }
+  /alertas/{id}/asumir:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post: { tags: [Alertas], summary: Asumir alerta, x-roles: [ADMIN, PROFESIONAL_SEGURIDAD], responses: { '200': { $ref: '#/components/responses/Item' }, '409': { $ref: '#/components/responses/Error' } } }
+  /alertas/{id}/valoracion:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post: { tags: [Alertas], summary: Registrar valoración humana, x-roles: [ADMIN, PROFESIONAL_SEGURIDAD], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SafetyAssessmentInput' } } } }, responses: { '201': { $ref: '#/components/responses/Item' } } }
+  /casos:
+    get: { tags: [Casos], summary: Listar casos, responses: { '200': { $ref: '#/components/responses/List' } } }
+  /casos/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { tags: [Casos], summary: Consulta nominal auditada, responses: { '200': { $ref: '#/components/responses/Item' } } }
+  /casos/{id}/responsable:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch: { tags: [Casos], summary: Cambiar responsable, x-roles: [ADMIN, RESPONSABLE_INSTITUCIONAL], requestBody: { required: true, content: { application/json: { schema: { type: object, required: [responsableId], properties: { responsableId: { type: [string, 'null'], format: uuid } } } } } }, responses: { '200': { $ref: '#/components/responses/Item' }, '409': { $ref: '#/components/responses/Error' } } }
+  /casos/{id}/transiciones:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post: { tags: [Casos], summary: Cambiar estado, requestBody: { required: true, content: { application/json: { schema: { type: object, required: [estado], properties: { estado: { $ref: '#/components/schemas/CasoEstado' } } } } } }, responses: { '200': { $ref: '#/components/responses/Item' }, '422': { $ref: '#/components/responses/Error' } } }
+  /casos/{id}/acciones:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { tags: [Casos], summary: Bitácora cronológica, responses: { '200': { $ref: '#/components/responses/List' } } }
+    post: { tags: [Casos], summary: Registrar acción, requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RouteActionInput' } } } }, responses: { '201': { $ref: '#/components/responses/Item' } } }
+  /casos/{id}/remisiones:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { tags: [Remisiones], summary: Listar remisiones, responses: { '200': { $ref: '#/components/responses/List' } } }
+    post: { tags: [Remisiones], summary: Crear remisión, requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReferralInput' } } } }, responses: { '201': { $ref: '#/components/responses/Item' } } }
+  /remisiones/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { tags: [Remisiones], summary: Consultar remisión, responses: { '200': { $ref: '#/components/responses/Item' } } }
+  /remisiones/{id}/confirmar-recepcion:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch: { tags: [Remisiones], summary: Confirmar recepción idempotente, responses: { '200': { $ref: '#/components/responses/Item' } } }
+  /casos/{id}/seguimientos:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { tags: [Seguimientos], summary: Listar seguimientos, responses: { '200': { $ref: '#/components/responses/List' } } }
+    post: { tags: [Seguimientos], summary: Programar seguimiento, requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FollowupInput' } } } }, responses: { '201': { $ref: '#/components/responses/Item' } } }
+  /seguimientos/vencidos:
+    get: { tags: [Seguimientos], summary: Consultar seguimientos vencidos, responses: { '200': { $ref: '#/components/responses/List' } } }
+  /seguimientos/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { tags: [Seguimientos], summary: Consultar seguimiento, responses: { '200': { $ref: '#/components/responses/Item' } } }
+  /seguimientos/{id}/realizar:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch: { tags: [Seguimientos], summary: Registrar resultado, requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FollowupResultInput' } } } }, responses: { '200': { $ref: '#/components/responses/Item' } } }
+  /seguimientos/{id}/cancelar:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch: { tags: [Seguimientos], summary: Cancelar seguimiento, requestBody: { required: true, content: { application/json: { schema: { type: object, required: [motivo], properties: { motivo: { type: string, maxLength: 5000 } } } } } }, responses: { '200': { $ref: '#/components/responses/Item' } } }
+  /casos/{id}/rutas-proteccion:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { tags: [Protección], summary: Listar rutas paralelas, responses: { '200': { $ref: '#/components/responses/List' } } }
+    post: { tags: [Protección], summary: Activar ruta paralela, requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ProtectionInput' } } } }, responses: { '201': { $ref: '#/components/responses/Item' } } }
+  /rutas-proteccion/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { tags: [Protección], summary: Consultar ruta y acciones, responses: { '200': { $ref: '#/components/responses/Item' } } }
+  /rutas-proteccion/{id}/acciones:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post: { tags: [Protección], summary: Registrar acción de protección, requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ProtectionActionInput' } } } }, responses: { '201': { $ref: '#/components/responses/Item' } } }
+  /rutas-proteccion/{id}/cerrar:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch: { tags: [Protección], summary: Cerrar solo protección, requestBody: { required: true, content: { application/json: { schema: { type: object, required: [motivoCierre], properties: { motivoCierre: { type: string, maxLength: 5000 } } } } } }, responses: { '200': { $ref: '#/components/responses/Item' } } }
+  /auditoria:
+    get: { tags: [Auditoría], summary: Consultar auditoría append-only, x-roles: [ADMIN], parameters: [ { name: accion, in: query, schema: { type: string } }, { name: entidad, in: query, schema: { type: string } }, { name: limite, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } } ], responses: { '200': { $ref: '#/components/responses/List' } } }
+  /auditoria/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { tags: [Auditoría], summary: Consultar registro, x-roles: [ADMIN], responses: { '200': { $ref: '#/components/responses/Item' } } }
+  /dashboard/poblacional:
+    get: { tags: [Dashboard], summary: Indicadores poblacionales agregados, x-roles: [ADMIN, SECRETARIA_SALUD, RESPONSABLE_INSTITUCIONAL], parameters: [ { $ref: '#/components/parameters/Desde' }, { $ref: '#/components/parameters/Hasta' }, { $ref: '#/components/parameters/InstitucionId' }, { $ref: '#/components/parameters/Agrupacion' } ], responses: { '200': { $ref: '#/components/responses/Aggregate' }, '403': { $ref: '#/components/responses/Error' } } }
+  /dashboard/seguridad:
+    get: { tags: [Dashboard], summary: Indicadores agregados de seguridad, x-roles: [ADMIN, SECRETARIA_SALUD, RESPONSABLE_INSTITUCIONAL, PROFESIONAL_SEGURIDAD], parameters: [ { $ref: '#/components/parameters/Desde' }, { $ref: '#/components/parameters/Hasta' }, { $ref: '#/components/parameters/InstitucionId' }, { $ref: '#/components/parameters/Agrupacion' } ], responses: { '200': { $ref: '#/components/responses/Aggregate' }, '403': { $ref: '#/components/responses/Error' } } }
+  /dashboard/rutas:
+    get: { tags: [Dashboard], summary: Indicadores agregados de rutas, x-roles: [ADMIN, SECRETARIA_SALUD, RESPONSABLE_INSTITUCIONAL, PROFESIONAL_SEGURIDAD], parameters: [ { $ref: '#/components/parameters/Desde' }, { $ref: '#/components/parameters/Hasta' }, { $ref: '#/components/parameters/InstitucionId' }, { $ref: '#/components/parameters/Agrupacion' } ], responses: { '200': { $ref: '#/components/responses/Aggregate' }, '403': { $ref: '#/components/responses/Error' } } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    Desde: { name: desde, in: query, schema: { type: string, format: date-time } }
+    Hasta: { name: hasta, in: query, schema: { type: string, format: date-time } }
+    InstitucionId: { name: institucionId, in: query, schema: { type: string, format: uuid } }
+    Agrupacion: { name: agrupacion, in: query, schema: { type: string, enum: [dia, semana, mes], default: dia } }
+  responses:
+    Item: { description: Operación correcta, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+    List: { description: Lista correcta, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+    Error: { description: Error, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Aggregate: { description: Respuesta agregada sin información nominal, content: { application/json: { schema: { type: object, required: [metadata], properties: { metadata: { $ref: '#/components/schemas/AggregateMetadata' } }, additionalProperties: true } } } }
+  requestBodies:
+    Institution: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/InstitutionInput' } } } }
+  schemas:
+    Error: { type: object, required: [error], properties: { error: { type: object, required: [code, message], properties: { code: { type: string }, message: { type: string }, details: {} } } } }
+    AggregateMetadata: { type: object, required: [generadoAt, nominal], properties: { generadoAt: { type: string, format: date-time }, desde: { type: [string, 'null'], format: date-time }, hasta: { type: [string, 'null'], format: date-time }, institucionId: { type: [string, 'null'], format: uuid }, nominal: { const: false } } }
+    LoginInput: { type: object, additionalProperties: false, required: [email, password], properties: { email: { type: string, format: email }, password: { type: string, minLength: 1 } } }
+    LoginResponse: { type: object, required: [token, tokenType, expiresIn], properties: { token: { type: string }, tokenType: { const: Bearer }, expiresIn: { type: string } } }
+    Role: { type: string, enum: [ADMIN, SECRETARIA_SALUD, RESPONSABLE_INSTITUCIONAL, PROFESIONAL_SEGURIDAD] }
+    User: { type: object, properties: { id: { type: string, format: uuid }, nombre: { type: string }, email: { type: string, format: email }, rol: { $ref: '#/components/schemas/Role' }, institucionId: { type: [string, 'null'], format: uuid }, activo: { type: boolean } } }
+    UserInput: { type: object, additionalProperties: false, required: [nombre, email, password, rol], properties: { nombre: { type: string }, email: { type: string, format: email }, password: { type: string, minLength: 12 }, rol: { $ref: '#/components/schemas/Role' }, institucionId: { type: [string, 'null'], format: uuid } } }
+    InstitutionInput: { type: object, properties: { nombre: { type: string }, codigo: { type: string }, tipo: { type: string }, direccion: { type: [string, 'null'] }, municipio: { type: string }, activa: { type: boolean } } }
+    ConfigurationInput: { type: object, required: [clave, valor, tipo], properties: { clave: { type: string }, valor: {}, tipo: { enum: [STRING, NUMBER, BOOLEAN, JSON] }, descripcion: { type: [string, 'null'] }, activo: { type: boolean } } }
+    DirectoryInput: { type: object, required: [nombre, tipo, usoPrincipal, formaAcceso, territorio], properties: { nombre: { type: string }, tipo: { type: string }, usoPrincipal: { type: string }, formaAcceso: { type: string }, telefono: { type: [string, 'null'] }, direccion: { type: [string, 'null'] }, horario: { type: [string, 'null'] }, territorio: { type: string }, activo: { type: boolean } } }
+    Answer: { type: object, additionalProperties: false, required: [pregunta, valor], properties: { pregunta: { type: integer, minimum: 1, maximum: 20 }, valor: { type: integer, minimum: 0, maximum: 4 } } }
+    ApplicationInput: { type: object, additionalProperties: false, required: [codigoAdolescente, edad, institucionId, lugarAplicacion, respuestas], properties: { codigoAdolescente: { type: string }, edad: { type: integer, minimum: 1, maximum: 120 }, institucionId: { type: string, format: uuid }, lugarAplicacion: { type: string }, versionInstrumento: { type: string, default: IPBAM-20-1.0 }, fechaInicio: { type: string, format: date-time }, respuestas: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/Answer' } } } }
+    CasoEstado: { type: string, enum: [APLICACION_RECIBIDA, CLASIFICACION_REALIZADA, ALERTA_PENDIENTE_REVISION, VALORACION_SEGURIDAD_EN_CURSO, RUTA_ABIERTA, CONTACTO_INICIAL_REALIZADO, REMISION_REALIZADA, CONTACTO_RECEPTOR_CONFIRMADO, ATENCION_VALORACION_CONFIRMADA, SEGUIMIENTO_ACTIVO, CIERRE_PENDIENTE, CASO_CERRADO, EMERGENCIA_IDENTIFICADA, ACTIVACION_URGENTE_REALIZADA, TRANSFERENCIA_EN_CURSO, TRANSFERENCIA_CONFIRMADA] }
+    RouteActionInput: { type: object, additionalProperties: false, required: [tipo, descripcion], properties: { tipo: { type: string }, descripcion: { type: string, maxLength: 5000 }, estadoPosterior: { $ref: '#/components/schemas/CasoEstado' } } }
+    ReferralInput: { type: object, additionalProperties: false, required: [servicioId, institucionReceptora], properties: { servicioId: { type: string, format: uuid }, institucionReceptora: { type: string }, profesionalReceptor: { type: [string, 'null'] }, observaciones: { type: [string, 'null'], maxLength: 5000 } } }
+    FollowupInput: { type: object, additionalProperties: false, required: [fechaProgramada, responsableId], properties: { fechaProgramada: { type: string, format: date-time }, responsableId: { type: string, format: uuid } } }
+    FollowupResultInput: { type: object, additionalProperties: false, required: [resultado], properties: { resultado: { type: string, maxLength: 5000 }, proximaAccion: { type: [string, 'null'] }, proximaFecha: { type: [string, 'null'], format: date-time } } }
+    ProtectionInput: { type: object, additionalProperties: false, required: [tipoVulneracion, descripcion], properties: { tipoVulneracion: { enum: [VIOLENCIA_INTRAFAMILIAR, MALTRATO, ABUSO, EXPLOTACION, NEGLIGENCIA_GRAVE, OTRA_VULNERACION] }, descripcion: { type: string, maxLength: 5000 } } }
+    ProtectionActionInput: { type: object, additionalProperties: false, required: [tipo, descripcion], properties: { tipo: { type: string }, descripcion: { type: string, maxLength: 5000 } } }
+    SafetyAssessmentInput: { type: object, additionalProperties: false, required: [ideacionActual, intencion, plan, accesoMedios, intentoReciente, autolesionReciente, consumoRelevante, agitacion, desesperanza, adultoProtector, condicionesSeguridad], properties: { ideacionActual: { type: boolean }, intencion: { type: boolean }, plan: { type: boolean }, accesoMedios: { type: boolean }, intentoReciente: { type: boolean }, autolesionReciente: { type: boolean }, consumoRelevante: { type: boolean }, agitacion: { type: boolean }, desesperanza: { type: boolean }, adultoProtector: { type: boolean }, condicionesSeguridad: { type: string, maxLength: 2000 }, observaciones: { type: [string, 'null'], maxLength: 5000 } } }

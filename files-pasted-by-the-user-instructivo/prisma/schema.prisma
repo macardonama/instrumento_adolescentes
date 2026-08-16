@@ -1,0 +1,516 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  SECRETARIA_SALUD
+  RESPONSABLE_INSTITUCIONAL
+  PROFESIONAL_SEGURIDAD
+}
+
+model User {
+  id            String   @id @default(uuid()) @db.Uuid
+  nombre        String
+  email         String   @unique
+  passwordHash  String
+  rol           Role
+  institucionId String?  @db.Uuid
+  activo        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  institucion                 Institucion?          @relation(fields: [institucionId], references: [id], onDelete: Restrict)
+  configuracionesActualizadas Configuracion[]
+  alertasAsignadas            Alerta[]
+  auditorias                  Auditoria[]
+  valoracionesSeguridad       ValoracionSeguridad[]
+  casosAsignados              Caso[]
+  accionesRuta                AccionRuta[]
+  remisionesRegistradas       Remision[]
+  seguimientosResponsable     Seguimiento[]
+  rutasProteccionActivadas    RutaProteccion[]      @relation("RutaProteccionActivadaPor")
+  accionesProteccion          AccionProteccion[]    @relation("AccionProteccionUsuario")
+
+  @@index([institucionId])
+  @@map("users")
+}
+
+model Institucion {
+  id        String   @id @default(uuid()) @db.Uuid
+  nombre    String
+  codigo    String   @unique
+  tipo      String
+  direccion String?
+  municipio String
+  activa    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  usuarios     User[]
+  adolescentes Adolescente[]
+  aplicaciones Aplicacion[]
+  casos        Caso[]
+
+  @@index([activa])
+  @@index([municipio])
+  @@map("instituciones")
+}
+
+model Adolescente {
+  id            String   @id @default(uuid()) @db.Uuid
+  codigo        String
+  edad          Int
+  institucionId String   @db.Uuid
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  institucion  Institucion  @relation(fields: [institucionId], references: [id], onDelete: Restrict)
+  aplicaciones Aplicacion[]
+  casos        Caso[]
+
+  @@unique([institucionId, codigo])
+  @@index([institucionId])
+  @@map("adolescentes")
+}
+
+enum AplicacionEstado {
+  RECIBIDA_COMPLETA
+  RECIBIDA_INCOMPLETA
+}
+
+model Aplicacion {
+  id                 String           @id @default(uuid()) @db.Uuid
+  adolescenteId      String           @db.Uuid
+  institucionId      String           @db.Uuid
+  edadAlAplicar      Int
+  lugarAplicacion    String
+  versionInstrumento String
+  estado             AplicacionEstado
+  fechaInicio        DateTime         @default(now())
+  fechaEnvio         DateTime         @default(now())
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  adolescente Adolescente          @relation(fields: [adolescenteId], references: [id], onDelete: Restrict)
+  institucion Institucion          @relation(fields: [institucionId], references: [id], onDelete: Restrict)
+  respuestas  Respuesta[]
+  resultado   ResultadoAplicacion?
+  alerta      Alerta?
+  caso        Caso?
+
+  @@index([adolescenteId, fechaEnvio])
+  @@index([institucionId, fechaEnvio])
+  @@index([estado])
+  @@map("aplicaciones")
+}
+
+enum AlertaTipo {
+  SENAL_INSTRUMENTO
+}
+
+enum AlertaEstado {
+  SIN_RESPONSABLE
+  PENDIENTE_VALORACION
+  EN_VALORACION
+  RESUELTA
+}
+
+enum CasoEstado {
+  APLICACION_RECIBIDA
+  CLASIFICACION_REALIZADA
+  ALERTA_PENDIENTE_REVISION
+  VALORACION_SEGURIDAD_EN_CURSO
+  RUTA_ABIERTA
+  CONTACTO_INICIAL_REALIZADO
+  REMISION_REALIZADA
+  CONTACTO_RECEPTOR_CONFIRMADO
+  ATENCION_VALORACION_CONFIRMADA
+  SEGUIMIENTO_ACTIVO
+  CIERRE_PENDIENTE
+  CASO_CERRADO
+  EMERGENCIA_IDENTIFICADA
+  ACTIVACION_URGENTE_REALIZADA
+  TRANSFERENCIA_EN_CURSO
+  TRANSFERENCIA_CONFIRMADA
+}
+
+enum SeguimientoEstado {
+  PROGRAMADO
+  REALIZADO
+  VENCIDO
+  CANCELADO
+}
+
+enum TipoVulneracion {
+  VIOLENCIA_INTRAFAMILIAR
+  MALTRATO
+  ABUSO
+  EXPLOTACION
+  NEGLIGENCIA_GRAVE
+  OTRA_VULNERACION
+}
+
+enum RutaProteccionEstado {
+  ACTIVA
+  CERRADA
+}
+
+model Caso {
+  id                     String           @id @default(uuid()) @db.Uuid
+  aplicacionId           String           @unique @db.Uuid
+  adolescenteId          String           @db.Uuid
+  institucionId          String           @db.Uuid
+  perfilOperativo        PerfilOperativo?
+  safetyAlertStatus      AlertaEstado?
+  fechaApertura          DateTime         @default(now())
+  motivo                 String
+  responsableActualId    String?          @db.Uuid
+  prioridad              String?
+  estado                 CasoEstado
+  proximaAccion          String
+  fechaProximaAccion     DateTime?
+  cierreHabilitado       Boolean          @default(false)
+  motivoCierreHabilitado String?
+  fechaCierre            DateTime?
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+
+  aplicacion        Aplicacion            @relation(fields: [aplicacionId], references: [id], onDelete: Restrict)
+  adolescente       Adolescente           @relation(fields: [adolescenteId], references: [id], onDelete: Restrict)
+  institucion       Institucion           @relation(fields: [institucionId], references: [id], onDelete: Restrict)
+  responsableActual User?                 @relation(fields: [responsableActualId], references: [id], onDelete: Restrict)
+  alerta            Alerta?
+  valoraciones      ValoracionSeguridad[]
+  acciones          AccionRuta[]
+  remisiones        Remision[]
+  seguimientos      Seguimiento[]
+  rutasProteccion   RutaProteccion[]
+
+  @@index([institucionId, estado])
+  @@index([responsableActualId, estado])
+  @@index([adolescenteId, fechaApertura])
+  @@map("casos")
+}
+
+model AccionRuta {
+  id              String     @id @default(uuid()) @db.Uuid
+  casoId          String     @db.Uuid
+  tipo            String
+  descripcion     String
+  usuarioId       String     @db.Uuid
+  fecha           DateTime   @default(now())
+  estadoAnterior  CasoEstado
+  estadoPosterior CasoEstado
+  createdAt       DateTime   @default(now())
+
+  caso    Caso @relation(fields: [casoId], references: [id], onDelete: Restrict)
+  usuario User @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([casoId, fecha])
+  @@index([usuarioId, fecha])
+  @@map("acciones_ruta")
+}
+
+model Remision {
+  id                   String    @id @default(uuid()) @db.Uuid
+  casoId               String    @db.Uuid
+  servicioId           String    @db.Uuid
+  institucionReceptora String
+  profesionalReceptor  String?
+  fechaRemision        DateTime  @default(now())
+  contactoRealizado    Boolean   @default(false)
+  fechaContacto        DateTime?
+  recepcionConfirmada  Boolean   @default(false)
+  fechaConfirmacion    DateTime?
+  observaciones        String?
+  registradoPorId      String    @db.Uuid
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  caso          Caso               @relation(fields: [casoId], references: [id], onDelete: Restrict)
+  servicio      ServicioDirectorio @relation(fields: [servicioId], references: [id], onDelete: Restrict)
+  registradoPor User               @relation(fields: [registradoPorId], references: [id], onDelete: Restrict)
+
+  @@index([casoId, fechaRemision])
+  @@index([servicioId])
+  @@index([recepcionConfirmada, fechaRemision])
+  @@map("remisiones")
+}
+
+model Seguimiento {
+  id              String            @id @default(uuid()) @db.Uuid
+  casoId          String            @db.Uuid
+  fechaProgramada DateTime
+  fechaRealizada  DateTime?
+  resultado       String?
+  proximaAccion   String?
+  proximaFecha    DateTime?
+  responsableId   String            @db.Uuid
+  estado          SeguimientoEstado @default(PROGRAMADO)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  caso        Caso @relation(fields: [casoId], references: [id], onDelete: Restrict)
+  responsable User @relation(fields: [responsableId], references: [id], onDelete: Restrict)
+
+  @@index([casoId, fechaProgramada])
+  @@index([estado, fechaProgramada])
+  @@index([responsableId, estado])
+  @@map("seguimientos")
+}
+
+model RutaProteccion {
+  id              String               @id @default(uuid()) @db.Uuid
+  casoId          String               @db.Uuid
+  tipoVulneracion TipoVulneracion
+  descripcion     String
+  estado          RutaProteccionEstado @default(ACTIVA)
+  activadaPorId   String               @db.Uuid
+  fechaActivacion DateTime             @default(now())
+  fechaCierre     DateTime?
+  motivoCierre    String?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  caso        Caso               @relation(fields: [casoId], references: [id], onDelete: Restrict)
+  activadaPor User               @relation("RutaProteccionActivadaPor", fields: [activadaPorId], references: [id], onDelete: Restrict)
+  acciones    AccionProteccion[]
+
+  @@index([casoId, estado])
+  @@index([tipoVulneracion, estado])
+  @@map("rutas_proteccion")
+}
+
+model AccionProteccion {
+  id               String   @id @default(uuid()) @db.Uuid
+  rutaProteccionId String   @db.Uuid
+  tipo             String
+  descripcion      String
+  usuarioId        String   @db.Uuid
+  fecha            DateTime @default(now())
+  createdAt        DateTime @default(now())
+
+  rutaProteccion RutaProteccion @relation(fields: [rutaProteccionId], references: [id], onDelete: Restrict)
+  usuario        User           @relation("AccionProteccionUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([rutaProteccionId, fecha])
+  @@index([usuarioId, fecha])
+  @@map("acciones_proteccion")
+}
+
+model Alerta {
+  id                 String       @id @default(uuid()) @db.Uuid
+  aplicacionId       String       @unique @db.Uuid
+  casoId             String?      @unique @db.Uuid
+  tipo               AlertaTipo   @default(SENAL_INSTRUMENTO)
+  estado             AlertaEstado @default(SIN_RESPONSABLE)
+  generadaAt         DateTime     @default(now())
+  responsableId      String?      @db.Uuid
+  asumidaAt          DateTime?
+  resueltaAt         DateTime?
+  proximaAccion      String
+  fechaProximaAccion DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  aplicacion  Aplicacion           @relation(fields: [aplicacionId], references: [id], onDelete: Restrict)
+  responsable User?                @relation(fields: [responsableId], references: [id], onDelete: Restrict)
+  valoracion  ValoracionSeguridad?
+  caso        Caso?                @relation(fields: [casoId], references: [id], onDelete: Restrict)
+
+  @@index([estado, generadaAt])
+  @@index([responsableId, estado])
+  @@map("alertas")
+}
+
+model ValoracionSeguridad {
+  id                   String   @id @default(uuid()) @db.Uuid
+  alertaId             String   @unique @db.Uuid
+  casoId               String?  @db.Uuid
+  ideacionActual       Boolean
+  intencion            Boolean
+  plan                 Boolean
+  accesoMedios         Boolean
+  intentoReciente      Boolean
+  autolesionReciente   Boolean
+  consumoRelevante     Boolean
+  agitacion            Boolean
+  desesperanza         Boolean
+  adultoProtector      Boolean
+  condicionesSeguridad String
+  observaciones        String?
+  profesionalId        String   @db.Uuid
+  fechaValoracion      DateTime @default(now())
+  createdAt            DateTime @default(now())
+
+  alerta      Alerta @relation(fields: [alertaId], references: [id], onDelete: Restrict)
+  profesional User   @relation(fields: [profesionalId], references: [id], onDelete: Restrict)
+  caso        Caso?  @relation(fields: [casoId], references: [id], onDelete: Restrict)
+
+  @@index([casoId])
+  @@index([profesionalId, fechaValoracion])
+  @@map("valoraciones_seguridad")
+}
+
+model Auditoria {
+  id            String   @id @default(uuid()) @db.Uuid
+  usuarioId     String?  @db.Uuid
+  accion        String
+  entidad       String
+  entidadId     String   @db.Uuid
+  valorAnterior Json?
+  valorNuevo    Json?
+  ip            String?
+  userAgent     String?
+  createdAt     DateTime @default(now())
+
+  usuario User? @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([entidad, entidadId, createdAt])
+  @@index([usuarioId, createdAt])
+  @@index([accion, createdAt])
+  @@index([createdAt])
+  @@map("auditorias")
+}
+
+enum BandaSintomasContexto {
+  BAJO
+  INTERMEDIO
+  ELEVADO
+}
+
+enum BandaSatisfaccion {
+  BAJA
+  INTERMEDIA
+  ALTA
+}
+
+enum BandaAfrontamiento {
+  BAJO
+  INTERMEDIO
+  ALTO
+}
+
+enum NivelRecursos {
+  BAJOS
+  INTERMEDIOS
+  ALTOS
+}
+
+enum PerfilOperativo {
+  BIENESTAR_PRESERVADO
+  RECURSOS_MODERADOS
+  VULNERABILIDAD_GLOBAL
+  BAJO_BIENESTAR_INDIVIDUAL_FAMILIAR
+  RECURSOS_MIXTOS
+}
+
+enum EstadoCalculo {
+  COMPLETO
+  INCOMPLETO
+}
+
+enum EstadoTamizajeSeguridad {
+  COMPLETO
+  INCOMPLETO
+}
+
+model ResultadoAplicacion {
+  id                        String                  @id @default(uuid()) @db.Uuid
+  aplicacionId              String                  @unique @db.Uuid
+  sintomasEstado            EstadoCalculo
+  sintomasPuntaje           Int?
+  sintomasBanda             BandaSintomasContexto?
+  safetyScreening           EstadoTamizajeSeguridad
+  safetyAlert               Boolean?
+  satisfaccionEstado        EstadoCalculo
+  satisfaccionPuntaje       Int?
+  satisfaccionBanda         BandaSatisfaccion?
+  afrontamientoEstado       EstadoCalculo
+  afrontamientoPuntaje      Int?
+  afrontamientoBanda        BandaAfrontamiento?
+  recursosPersonalesEstado  EstadoCalculo
+  recursosPersonales        NivelRecursos?
+  recursosFamiliaresEstado  EstadoCalculo
+  recursosFamiliaresPuntaje Int?
+  recursosFamiliaresBanda   NivelRecursos?
+  malestarContextualEstado  EstadoCalculo
+  malestarContextualPuntaje Int?
+  malestarContextualBanda   BandaSintomasContexto?
+  perfilOperativo           PerfilOperativo?
+  preguntasFaltantes        Int[]
+  faltantesNoSeguridad      Int
+  versionAlgoritmo          String
+  createdAt                 DateTime                @default(now())
+
+  aplicacion Aplicacion @relation(fields: [aplicacionId], references: [id], onDelete: Restrict)
+
+  @@index([perfilOperativo])
+  @@index([safetyAlert])
+  @@map("resultados_aplicacion")
+}
+
+model Respuesta {
+  id             String   @id @default(uuid()) @db.Uuid
+  aplicacionId   String   @db.Uuid
+  numeroPregunta Int
+  valor          Int
+  respondidaAt   DateTime @default(now())
+  createdAt      DateTime @default(now())
+
+  aplicacion Aplicacion @relation(fields: [aplicacionId], references: [id], onDelete: Restrict)
+
+  @@unique([aplicacionId, numeroPregunta])
+  @@index([aplicacionId])
+  @@map("respuestas")
+}
+
+enum ConfiguracionTipo {
+  STRING
+  NUMBER
+  BOOLEAN
+  JSON
+}
+
+model Configuracion {
+  id          String            @id @default(uuid()) @db.Uuid
+  clave       String            @unique
+  valor       Json
+  tipo        ConfiguracionTipo
+  descripcion String?
+  activo      Boolean           @default(true)
+  updatedBy   String            @db.Uuid
+  updatedAt   DateTime          @updatedAt
+
+  usuarioActualizador User @relation(fields: [updatedBy], references: [id], onDelete: Restrict)
+
+  @@index([activo])
+  @@map("configuraciones")
+}
+
+model ServicioDirectorio {
+  id                       String   @id @default(uuid()) @db.Uuid
+  nombre                   String
+  tipo                     String
+  usoPrincipal             String
+  formaAcceso              String
+  telefono                 String?
+  direccion                String?
+  horario                  String?
+  territorio               String
+  activo                   Boolean  @default(true)
+  fechaUltimaActualizacion DateTime @default(now())
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  remisiones Remision[]
+
+  @@index([activo, territorio])
+  @@index([tipo])
+  @@map("servicios_directorio")
+}
